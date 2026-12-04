@@ -288,6 +288,27 @@ if command -v jq >/dev/null 2>&1; then
   fi
 fi
 
+# --- Claude Code worktree reminder hook ---
+# PostToolUse hook: after a `git worktree add`, tells Claude to enter the new
+# worktree with the EnterWorktree tool, so the status line shows its branch.
+# The hook entry is appended to ~/.claude/settings.json only when no hook runs
+# this script yet; other hooks are left alone. Needs jq.
+ln -sf "$DOTFILES_DIR/.claude/worktree-enter-reminder.sh" "$HOME/.claude/worktree-enter-reminder.sh"
+if command -v jq >/dev/null 2>&1; then
+  claude_settings="$HOME/.claude/settings.json"
+  if ! jq -e '[.hooks.PostToolUse[]?.hooks[]?.command] | index("~/.claude/worktree-enter-reminder.sh")' \
+       "$claude_settings" >/dev/null 2>&1; then
+    tmp=$(mktemp)
+    if jq '.hooks.PostToolUse += [{"matcher": "Bash", "hooks": [{"type": "command", "command": "~/.claude/worktree-enter-reminder.sh", "timeout": 10}]}]' \
+         "$claude_settings" > "$tmp"; then
+      chmod --reference="$claude_settings" "$tmp" 2>/dev/null || chmod 600 "$tmp"
+      mv "$tmp" "$claude_settings"
+    else
+      rm -f "$tmp"
+    fi
+  fi
+fi
+
 # --- mosh-server + UTF-8 locales (no root; conda + ~/.locale) ---
 # mosh isn't in the mise registry and apt needs root, so install the conda-forge
 # build into an isolated prefix. mosh forwards the client's LANG (e.g.
