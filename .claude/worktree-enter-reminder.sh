@@ -3,11 +3,13 @@
 # After a successful `git worktree add`, remind Claude to move the session into
 # the new worktree with the EnterWorktree tool. Without that step the session
 # directory, and so the status line branch, stays on the main checkout.
+# Matches `git worktree add` (or `git -C <dir> worktree add`) only where a
+# command starts, not inside quoted text such as a commit message.
 # Prints nothing for any other command. Needs jq.
 
 command=$(jq -r '.tool_input.command // empty')
 
-if printf '%s' "$command" | grep -Eq '\bgit\b.*\bworktree[[:space:]]+add\b'; then
+if printf '%s' "$command" | grep -Eq '(^|[;&|(])[[:space:]]*git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+worktree[[:space:]]+add\b'; then
   jq -n '{
     hookSpecificOutput: {
       hookEventName: "PostToolUse",
