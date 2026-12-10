@@ -4,6 +4,7 @@ input=$(cat)
 MODEL=$(echo "$input" | jq -r '.model.display_name')
 DIR=$(echo "$input" | jq -r '.workspace.current_dir')
 PCT=$(echo "$input" | jq -r '.context_window.used_percentage // 0' | cut -d. -f1)
+SESSION=$(echo "$input" | jq -r '.session_name // empty')
 
 CYAN='\033[36m'; GREEN='\033[32m'; YELLOW='\033[33m'; RED='\033[31m'; RESET='\033[0m'
 
@@ -42,4 +43,7 @@ if [ -n "$REMOTE" ]; then
 fi
 
 printf '%b\n' "${CYAN}[$MODEL]${RESET} ${DIR##*/}${GIT_INFO}${REPO_LINK}"
-printf '%b\n' "${BAR_COLOR}${BAR}${RESET} ${PCT}%"
+SESSION_INFO=""
+[ -n "$SESSION" ] && SESSION_INFO=" | ${SESSION}"
+# %s for the session name, so a backslash in it is printed as typed.
+printf '%b%s\n' "${BAR_COLOR}${BAR}${RESET} ${PCT}%" "$SESSION_INFO"
