@@ -309,6 +309,27 @@ if command -v jq >/dev/null 2>&1; then
   fi
 fi
 
+# --- Claude Code review session title hook ---
+# UserPromptSubmit hook: when a prompt asks to review a pull request, names the
+# session "review: <PR title> (#<number>)". The hook entry is appended to
+# ~/.claude/settings.json only when no hook runs this script yet; other hooks
+# are left alone. Needs jq and gh.
+ln -sf "$DOTFILES_DIR/.claude/review-session-title.sh" "$HOME/.claude/review-session-title.sh"
+if command -v jq >/dev/null 2>&1; then
+  claude_settings="$HOME/.claude/settings.json"
+  if ! jq -e '[.hooks.UserPromptSubmit[]?.hooks[]?.command] | index("~/.claude/review-session-title.sh")' \
+       "$claude_settings" >/dev/null 2>&1; then
+    tmp=$(mktemp)
+    if jq '.hooks.UserPromptSubmit += [{"hooks": [{"type": "command", "command": "~/.claude/review-session-title.sh", "timeout": 10}]}]' \
+         "$claude_settings" > "$tmp"; then
+      chmod --reference="$claude_settings" "$tmp" 2>/dev/null || chmod 600 "$tmp"
+      mv "$tmp" "$claude_settings"
+    else
+      rm -f "$tmp"
+    fi
+  fi
+fi
+
 # --- mosh-server + UTF-8 locales (no root; conda + ~/.locale) ---
 # mosh isn't in the mise registry and apt needs root, so install the conda-forge
 # build into an isolated prefix. mosh forwards the client's LANG (e.g.
