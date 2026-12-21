@@ -156,11 +156,14 @@ fi
 # --- Extra mise-managed tools ---
 # node + pnpm are the JS toolchain for Node-based apps (e.g. running a bundled
 # MCP server or a Vite frontend from a checked-out repo). zellij is the
-# multiplexer. All pinned/global via mise so they persist under /home/coder.
+# multiplexer. bat is the syntax-highlighting viewer the zellij-open Claude Code
+# mod uses for Python files; pinned to an exact release, so bump it by hand.
+# All pinned/global via mise so they persist under /home/coder.
 if command -v mise >/dev/null 2>&1; then
   mise use -g zellij@latest || true
   mise use -g node@20 || true
   mise use -g pnpm@latest || true
+  mise use -g bat@0.27.0 || true
 fi
 
 # --- Rust toolchain (rootless via rustup) ---
