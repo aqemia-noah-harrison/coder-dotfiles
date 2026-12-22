@@ -409,3 +409,28 @@ else
 fi
 
 echo "Dotfiles installed successfully."
+
+# --- Claude Code zellij-open mod ---
+# The mod in claude-mods/zellij-open opens file paths clicked in Claude's replies
+# in a new zellij pane (leaf for markdown, bat for Python, $EDITOR otherwise).
+# Claude Code loads it from CLAUDE_CODE_PLUGIN_DIRS, a list of folders separated
+# by ':'. The folder is added only when missing, so other folders in the list are
+# kept. FORCE_HYPERLINK=1 makes Claude Code draw links inside zellij, where it
+# does not detect hyperlink support; it is set only when not set yet. Needs jq.
+if command -v jq >/dev/null 2>&1; then
+  claude_settings="$HOME/.claude/settings.json"
+  zellij_open_dir="$DOTFILES_DIR/claude-mods/zellij-open"
+  tmp=$(mktemp)
+  if jq --arg dir "$zellij_open_dir" '
+       .env.CLAUDE_CODE_PLUGIN_DIRS |= (
+         (. // "") | split(":") | map(select(. != "")) as $dirs
+         | if ($dirs | index($dir)) then $dirs else $dirs + [$dir] end
+         | join(":"))
+       | .env.FORCE_HYPERLINK |= (. // "1")' \
+       "$claude_settings" > "$tmp"; then
+    chmod --reference="$claude_settings" "$tmp" 2>/dev/null || chmod 600 "$tmp"
+    mv "$tmp" "$claude_settings"
+  else
+    rm -f "$tmp"
+  fi
+fi
