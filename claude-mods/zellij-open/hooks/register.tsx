@@ -55,19 +55,35 @@ const trimTrailingPunctuation = (raw: string): { core: string; tail: string } =>
   return match ? { core: raw.slice(0, match.index), tail: match[0] } : { core: raw, tail: '' }
 }
 
-const zellijCommand = (target: FileTarget): string[] => {
-  const name = target.path.split('/').pop() ?? target.path
-  if (/\.(md|markdown)$/i.test(target.path)) {
-    return ['zellij', 'run', '--direction', 'right', '--close-on-exit', '--name', name, '--', 'leaf', target.path]
+type Viewer = 'leaf' | 'bat'
+
+const viewerFor = (path: string): Viewer | null => {
+  if (/\.(md|markdown)$/i.test(path)) {
+    return 'leaf'
   }
-  if (/\.py$/i.test(target.path)) {
-    const view = ['bat', '--paging=always', '--wrap=never', '--style=numbers,changes']
-    if (target.line === null) {
-      view.push('--pager', 'less -R')
-    } else {
-      view.push('--highlight-line', String(target.line), '--pager', `less -R +${Math.max(1, target.line - 5)}`)
-    }
-    return ['zellij', 'run', '--direction', 'right', '--close-on-exit', '--name', name, '--', ...view, target.path]
+  if (/\.py$/i.test(path)) {
+    return 'bat'
+  }
+  return null
+}
+
+const viewerArgv = (viewer: Viewer, target: FileTarget): string[] => {
+  if (viewer === 'leaf') {
+    return ['leaf', target.path]
+  }
+  const view = ['bat', '--paging=always', '--wrap=never', '--style=numbers,changes']
+  if (target.line === null) {
+    view.push('--pager', 'less -R')
+  } else {
+    view.push('--highlight-line', String(target.line), '--pager', `less -R +${Math.max(1, target.line - 5)}`)
+  }
+  return [...view, target.path]
+}
+
+const zellijCommand = (target: FileTarget, viewer: Viewer | null): string[] => {
+  if (viewer !== null) {
+    const name = target.path.split('/').pop() ?? target.path
+    return ['zellij', 'run', '--direction', 'right', '--close-on-exit', '--name', name, '--', ...viewerArgv(viewer, target)]
   }
   const argv = ['zellij', 'edit', '--direction', 'right']
   if (target.line !== null) {
@@ -79,6 +95,7 @@ const zellijCommand = (target: FileTarget): string[] => {
 
 export const register: Register = on => {
   const linkedByText = new Map<string, LinkedText>()
+  const isViewerInstalled = new Map<Viewer, boolean>()
 
   const linkPaths = async (
     text: string,
@@ -203,7 +220,22 @@ export const register: Register = on => {
       if (target === null) {
         return
       }
-      const ran = await $.process.run(zellijCommand(target))
+      let viewer = viewerFor(target.path)
+      if (viewer !== null) {
+        let isInstalled = isViewerInstalled.get(viewer)
+        if (isInstalled === undefined) {
+          const found = await $.process.run(['sh', '-c', 'command -v "$1"', 'sh', viewer])
+          isInstalled = found.exitCode === 0
+          isViewerInstalled.set(viewer, isInstalled)
+          if (!isInstalled) {
+            $.ui.toast(`zellij-open: ${viewer} not found, opening with $EDITOR`)
+          }
+        }
+        if (!isInstalled) {
+          viewer = null
+        }
+      }
+      const ran = await $.process.run(zellijCommand(target, viewer))
       if (ran.exitCode !== 0) {
         $.ui.toast(`zellij-open failed (${ran.exitCode}): ${ran.stderr.slice(0, 120)}`)
       }
